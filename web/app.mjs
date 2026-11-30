@@ -48,8 +48,10 @@ async function render(changed) {
   const dates=Object.keys(data.periods).sort().reverse();
   const chosen=optionsFor(data.periods,changed==='group' ? null : read('period'),dates[0]);
   select('period', dates.map(d=>[d,data.periods[d]]),chosen);
-  const m=read('measure','metric');
-  const selected=String(m!==null && m!=='' && metrics[m] && changed!=='group' ? m : metrics[defaultPair.metric] ? defaultPair.metric : 0);
+  const requested = read('measure','metric');
+  const isValid = /^\d+$/.test(requested ?? '') && Number(requested) < metrics.length;
+  const defaultMetric = metrics[defaultPair.metric] ? defaultPair.metric : 0;
+  const selected = String(isValid && changed !== 'group' ? Number(requested) : defaultMetric);
   select('measure',metrics.map((item,i)=>[String(i),item.name]),selected);
   const measure=metrics[selected];
   const byArea=keys.map(k=>data.areas[k]);

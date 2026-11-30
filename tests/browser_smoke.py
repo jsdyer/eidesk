@@ -39,6 +39,9 @@ with TemporaryDirectory() as tmp:
         page.get_by_role('link',name='Change areas or period').click()
         page.wait_for_function("document.querySelector('#b').options.length > 10")
         assert page.locator('#b').input_value()==cfg['presets'][1]['b']
+        page.goto(url+'?metric=constructor&a=unknown')
+        page.wait_for_function("document.querySelector('#measure').options.length > 0")
+        assert page.locator('.cards article').count()==2
         assert not errors,errors
         browser.close()
         server.shutdown()
