@@ -1,138 +1,136 @@
-#!/usr/bin/env python3
-"""Build a browser tool using Python's standard library; no network required."""
+"""Publish accessible regional comparisons from the checked-in snapshot."""
 from html import escape
 import json
 from pathlib import Path
 import re
 import shutil
-import tempfile
-from urllib.parse import urlsplit
+from urllib.parse import urlencode
+from xml.etree import ElementTree as ET
 
+from data_common import CONFIG as C, DATA, ROOT
 from search_metadata import add_search_metadata
 
-ROOT = Path(__file__).resolve().parents[1]
-SLUG = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
+TOOL = json.loads((ROOT / 'tool.json').read_text())
+SLUG = TOOL['id']
+BASE = 'https://coolcode.ca/' + SLUG + '/'
+DIST = ROOT / 'dist'
 
 
-def metadata(root=ROOT):
-    tool = json.loads((root / "tool.json").read_text(encoding="utf-8"))
-    required = {"id", "title", "description", "category", "tags", "icon", "url", "source", "hosting", "access", "data_info"}
-    if not isinstance(tool, dict) or set(tool) != required:
-        raise ValueError("tool.json has missing or unknown fields")
-    for key in required - {"tags", "data_info"}:
-        if not isinstance(tool[key], str) or not tool[key].strip():
-            raise ValueError(f"tool.json: {key} must be a nonempty string")
-    if not SLUG.fullmatch(tool["id"]) or tool["url"] != f'/{tool["id"]}/' or tool["hosting"] != "project":
-        raise ValueError("Use a lowercase tool ID, matching /id/ URL and project hosting")
-    if not isinstance(tool["tags"], list) or not all(isinstance(t, str) and t.strip() for t in tool["tags"]):
-        raise ValueError("tags must be an array of nonempty strings")
-    if tool["access"] != "browser":
-        raise ValueError("This starter produces an immediately usable browser tool; use access: browser")
-    info = tool["data_info"]
-    if (not isinstance(info, dict) or info.get("mode") not in ("snapshot", "live", "local", "reference", "mixed")
-            or not isinstance(info.get("detail"), str) or not info["detail"].strip()):
-        raise ValueError("Describe the tool's inputs for its homepage card in data_info")
-    guide = (root / "README.md").read_text(encoding="utf-8")
-    begin, end = "<!-- coolcode:guide -->", "<!-- /coolcode:guide -->"
-    if guide.count(begin) != 1 or guide.count(end) != 1 or not guide.partition(begin)[2].partition(end)[0].strip() or guide.index(begin) > guide.index(end):
-        raise ValueError("Include a practical README note between the coolcode:guide markers")
-    source = urlsplit(tool["source"])
-    if source.scheme != "https" or not source.hostname or source.username is not None or any(c.isspace() for c in tool["source"]) or "\\" in tool["source"]:
-        raise ValueError("source must be an HTTPS URL without credentials or whitespace")
-    return tool
+def display(cell, unit):
+    if not cell or cell[0] is None:
+        result = 'Unavailable'
+    elif unit == '$/hour':
+        result = f'CA${cell[0]:,.2f}/h'
+    elif unit == '%':
+        result = f'{cell[0]:,.1f}%'
+    else:
+        result = f'{cell[0]:,} {unit}'
+    return result + (f' [{cell[1]}]' if cell and cell[1] else '')
 
 
-def read_common_pages(root):
-    directory = root / "common-pages"
-    path = directory / "manifest.json"
-    if not path.exists():
-        return []
-    if directory.is_symlink() or path.is_symlink():
-        raise ValueError("Common-use definitions must not be symlinks")
-    entries = json.loads(path.read_text(encoding="utf-8"))
-    if not isinstance(entries, list):
-        raise ValueError("Expected a list of common-use pages")
-    seen = set()
-    for entry in entries:
-        if not isinstance(entry, dict) or set(entry) != {"slug", "title", "description"}:
-            raise ValueError("Each common-use page needs a slug, title and description")
-        if not all(isinstance(v, str) and v.strip() for v in entry.values()):
-            raise ValueError("Empty or invalid common-use page field")
-        slug = entry["slug"]
-        if not SLUG.fullmatch(slug) or slug in seen:
-            raise ValueError("Common-use slugs must be safe, unique directory names")
-        seen.add(slug)
-    return entries
+def links(items):
+    return ''.join(f'<li><a href="{escape(i["url"])}">{escape(i["name"])}</a></li>' for i in items)
 
 
-def render_page(page, tool, asset_prefix):
-    page = page.replace("{{ASSET_PREFIX}}", asset_prefix)
-    for token, key in {"TITLE": "title", "DESCRIPTION": "description", "TOOL_ID": "id", "SOURCE_URL": "source"}.items():
-        placeholder = "{{" + token + "}}"
-        if placeholder not in page:
-            raise ValueError(f"Missing template placeholder: {placeholder}")
-        page = page.replace(placeholder, escape(tool[key], quote=True))
-    slug = tool["id"]
-    on_coolcode = (
-        slug != "coolcode-tool-template"
-        and tool["source"].rstrip("/") == f"https://github.com/jsdyer/{slug}"
-    )
-    site_markup = {
-        "{{COMMITMENTS}}": ('<p data-coolcode-commitments><small>No CoolCode account · No ads · '
-                            '<a href="/about/#our-commitments">How CoolCode works</a></small></p>'),
-        "{{VISIT_COUNTER}}": '<script defer src="/assets/tool-metrics.js" referrerpolicy="no-referrer"></script>',
-        "{{ISSUE_LINK}}": f'<a href="https://coolcode.ca/report/?tool={slug}" referrerpolicy="no-referrer">Report an issue</a>',
-    }
-    for placeholder, markup in site_markup.items():
-        if placeholder not in page:
-            raise ValueError(f"Missing template placeholder: {placeholder}")
-        page = page.replace(placeholder, markup if on_coolcode else "")
-    if re.search(r"\{\{[A-Z_]+\}\}", page):
-        raise ValueError("Unresolved template placeholder in web/index.html")
-    return add_search_metadata(page, tool)
+def results_links(prefix):
+    return '<ul class="stories">' + ''.join(
+        f'<li><a href="{prefix}{escape(p["slug"])}/">{escape(p["title"])}</a></li>' for p in C['presets']) + '</ul>'
 
 
-def build(root=ROOT):
-    tool = metadata(root)
-    output = root / "dist"
-    if output.is_symlink():
-        raise ValueError("dist must not be a symlink")
-    web = root / "web"
-    if web.is_symlink() or any(p.is_symlink() for p in web.rglob("*")):
-        raise ValueError("web/ must not contain symlinks")
-    with tempfile.TemporaryDirectory(prefix="coolcode-tool-") as temporary:
-        stage = Path(temporary) / "site"
-        shutil.copytree(web, stage)
-        index = stage / "index.html"
-        page = index.read_text(encoding="utf-8")
-        common = read_common_pages(root)
-        links = ' · '.join(f'<a href="./{entry["slug"]}/">{escape(entry["title"])}</a>' for entry in common)
-        marker = "<!-- common-use-links -->"
-        if common and marker not in page:
-            raise ValueError("Add the common-use-links marker to the main page")
-        page = page.replace(marker, f'<nav aria-label="Common uses">{links}</nav>' if common else "")
-        index.write_text(render_page(page, tool, "./"), encoding="utf-8")
-        for entry in common:
-            directory = stage / entry["slug"]
-            if directory.exists():
-                raise ValueError(f"Common-use route collides with web content: {entry['slug']}")
-            directory.mkdir()
-            definition = root / "common-pages" / (entry["slug"] + ".html")
-            if definition.is_symlink():
-                raise ValueError("Common-use HTML must not be a symlink")
-            preset = dict(tool, title=entry["title"], description=entry["description"],
-                          url=f'{tool["url"]}{entry["slug"]}/')
-            body = render_page(definition.read_text(encoding="utf-8"), preset, "../")
-            (directory / "index.html").write_text(body, encoding="utf-8")
-        (stage / ".nojekyll").touch()
-        if output.exists():
-            shutil.rmtree(output)
-        shutil.copytree(stage, output)
-    print(f'Built dist/ for {tool["id"]}')
+def reading(group, preset, focus=None):
+    rows = []
+    metrics = C['groups'][preset['group']]['metrics']
+    date = max(group['periods'])
+    items = [group['areas'][preset[k]] for k in ('a', 'b')]
+    selected = preset['metric'] if focus is None else focus
+    metric = metrics[selected]
+    cards = ''.join(f'<article><h3>{escape(a["name"])}</h3><strong>{display(a["rows"].get(date,[None]*len(metrics))[selected], metric["unit"])}</strong></article>' for a in items)
+    for i, m in enumerate(metrics):
+        cells = ''.join(f'<td>{display(a["rows"].get(date,[None]*len(metrics))[i], m["unit"])}</td>' for a in items)
+        rows.append(f'<tr><th scope="row">{escape(m["name"])}</th>{cells}</tr>')
+    header = ''.join(f'<th scope="col">{escape(x["name"])}</th>' for x in items)
+    return (f'<p class="date">{escape(group["periods"][date])} · {escape(metric["name"])}</p><div class="cards">{cards}</div>'
+            f'<div class="scroll"><table><caption>All measures for {escape(group["periods"][date])}</caption><thead><tr><th scope="col">Measure</th>{header}</tr></thead>'
+            f'<tbody>{"".join(rows)}</tbody></table></div>')
 
 
-if __name__ == "__main__":
-    try:
-        build()
-    except (OSError, ValueError) as exc:
-        raise SystemExit(f"Build failed: {exc}")
+def history(group, p, i, unit, dates):
+    areas = [group['areas'][p[k]] for k in ('a','b')]
+    header = ''.join(f'<th scope="col">{escape(a["name"])}</th>' for a in areas)
+    rows = []
+    for date in dates:
+        cells = []
+        for area in areas:
+            row = area['rows'].get(date)
+            cells.append('<td>' + display(row[i] if row else None, unit) + '</td>')
+        rows.append(f'<tr><th scope="row">{escape(group["periods"][date])}</th>{"".join(cells)}</tr>')
+    return ('<div class="scroll"><table><caption>Earlier published observations</caption><thead><tr>'
+            f'<th scope="col">Reference period</th>{header}</tr></thead><tbody>{"".join(rows)}</tbody></table></div>')
+
+
+def render_page(path, title, desc, body, depth, home=False):
+    rel = '../' * depth or './'
+    style = rel + 'style.css'
+    safe_title, safe_desc = escape(title), escape(desc)
+    toolbar = '<header><a href="https://coolcode.ca/">CoolCode.ca</a><a href="' + rel + 'results/">Saved comparisons</a></header>'
+    page = (f'<!doctype html><html lang="en-CA"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
+            f'<title>{safe_title} | {escape(C["title"])}</title><meta name="description" content="{safe_desc}"><link rel="stylesheet" href="{style}">'
+            f'<link rel="canonical" href="{BASE}{path}"><script defer src="/assets/tool-metrics.js" referrerpolicy="no-referrer"></script>'
+            + ('<script type="module" src="./app.mjs"></script>' if home else '') + '</head>'
+            f'<body data-tool-id="{SLUG}"><a class="skip" href="#main">Skip to content</a>{toolbar}<main id="main">{body}'
+            f'<section id="sources"><h2>Sources and interpretation</h2><p>{escape(C["method"])}</p><p>{escape(C["note"])}</p><ul>{links(C["sources"])}</ul></section>'
+            f'<section><h2>Related reading</h2><ul>{links(C["related"])}</ul></section></main>'
+            f'<footer><a href="{TOOL["source"]}">Source code and instructions</a> · <a href="https://coolcode.ca/report/?tool={SLUG}">Report an issue</a></footer></body></html>')
+    if home:
+        page = add_search_metadata(page, TOOL, category='ReferenceApplication')
+    target = DIST / path / 'index.html'
+    target.parent.mkdir(exist_ok=True, parents=True)
+    target.write_text(page)
+
+
+def main():
+    groups = {k: json.loads((DATA / (k + '.json')).read_text()) for k in C['groups']}
+    index = json.loads((DATA / 'index.json').read_text())
+    shutil.copytree(ROOT / 'web', DIST, dirs_exist_ok=True)
+    (DIST / 'config.json').write_text(json.dumps(C, ensure_ascii=False))
+    p = C['presets'][0]
+    controls = ''.join(f'<label>{label}<select id="{id}" disabled></select></label>' for id,label in (
+        ('group','Dataset'),('period','Reference period'),('a','First area'),('b','Second area'),('measure','Measure')))
+    postal = ('<p><a href="' + C['sources'][0]['url'] + '">Find my EI region by postal code on Canada.ca ↗</a></p>') if SLUG=='eidesk' else ''
+    example = reading(groups[p['group']],p)
+    content = (f'<p class="eyebrow">{escape(C["eyebrow"])}</p><h1>{escape(C["title"])}</h1><p class="lead">{escape(C["intro"])}</p>'
+        '<p data-coolcode-commitments><small>No CoolCode account · No ads · <a href="https://coolcode.ca/about/#our-commitments">How CoolCode works</a></small></p>'
+        f'{postal}<section><h2>Compare two areas</h2><form class="controls">{controls}</form><p id="status" role="status"></p>'
+        f'<div id="output">{example}</div><noscript><p>Enable JavaScript to change the comparison. Saved comparisons below open as ordinary pages.</p></noscript>'
+        f'</section><section><h2>Saved comparisons</h2>{results_links("results/")}</section><p class="checked">Sources checked {escape(index["checked_at"][:10])}. Selections stay in this browser.</p>')
+    render_page('',C['search'],C['desc'],content,0,True)
+    render_page('results/',C['search']+' · saved comparisons',C['desc'],
+        f'<a href="../">← {escape(C["title"])}</a><h1>Saved comparisons</h1><p>{escape(C["desc"])}</p>{results_links("")}',1)
+    paths=['','results/']
+    for p in C['presets']:
+        if not re.fullmatch(r'[a-z0-9]+(?:-[a-z0-9]+)*',p['slug']) or ('results/'+p['slug']+'/') in paths:
+            raise ValueError('Invalid or repeated preset')
+        group = groups[p['group']]
+        metric=C['groups'][p['group']]['metrics'][p['metric']]
+        path='results/'+p['slug']+'/'
+        url='../../?'+urlencode({k:p[k] for k in ('group','a','b','metric')})
+        body = f'<a href="../">← Saved comparisons</a><h1>{escape(p["title"])}</h1><p class="lead">{escape(p["detail"])}</p>'+reading(group,p)
+        if SLUG == 'eidesk':
+            annual = groups['history']
+            body += '<h2>Regional EI unemployment rates</h2>'+history(annual,p,0,'%',sorted(annual['periods'],reverse=True)[:6])
+        else:
+            dates=sorted(group['periods'],reverse=True)
+            same_season=[d for d in dates[1:] if d[-2:]==dates[0][-2:]][:4]
+            body+=f'<h2>{escape(metric["name"])} in the same season</h2>'+history(group,p,p['metric'],metric['unit'],same_season)
+        body+=f'<p><a class="button" href="{escape(url)}">Change areas or period</a></p>'
+        render_page(path,p['title'],p['detail'],body,2)
+        paths.append(path)
+    root=ET.Element('urlset',xmlns='http://www.sitemaps.org/schemas/sitemap/0.9')
+    for path in paths:
+        ET.SubElement(ET.SubElement(root,'url'),'loc').text=BASE+path
+    ET.ElementTree(root).write(DIST/'sitemap.xml',encoding='utf-8',xml_declaration=True)
+    (DIST/'.nojekyll').touch()
+
+
+if __name__ == '__main__':
+    main()

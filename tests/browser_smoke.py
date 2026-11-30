@@ -1,74 +1,44 @@
-"""Exercise the built starter at a project subpath in Chromium."""
-from functools import partial
+"""Exercise the release at a nested Pages-style path on a phone-sized screen."""
+import functools
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+import json
+import os
 from pathlib import Path
-import shutil
-import tempfile
-import sys
-import threading
+from tempfile import TemporaryDirectory
+from threading import Thread
 from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "scripts"))
-from build import build
-
-
-class QuietHandler(SimpleHTTPRequestHandler):
-    def log_message(self, *args):
-        pass
-
-
-def main():
-    screenshots = ROOT / "browser-checks"
-    screenshots.mkdir(exist_ok=True)
-    with tempfile.TemporaryDirectory() as temporary:
-        shutil.copytree(ROOT / "dist", Path(temporary) / "example-tool")
-        example = Path(temporary) / "preset-fixture"
-        example.mkdir()
-        shutil.copytree(ROOT / "web", example / "web")
-        shutil.copytree(ROOT / "examples/common-pages", example / "common-pages")
-        for name in ("tool.json", "README.md"):
-            shutil.copyfile(ROOT / name, example / name)
-        build(example)
-        server = ThreadingHTTPServer(("127.0.0.1", 0), partial(QuietHandler, directory=temporary))
-        threading.Thread(target=server.serve_forever, daemon=True).start()
-        try:
-            with sync_playwright() as p:
-                browser = p.chromium.launch()
-                page = browser.new_page(viewport={"width": 1280, "height": 1000})
-                errors = []
-                page.on("pageerror", lambda error: errors.append(str(error)))
-                page.goto(f"http://127.0.0.1:{server.server_port}/example-tool/")
-                assert page.locator("#input").input_value() == "Halifax\nLangley\nHalifax\nVancouver"
-                assert page.locator("#output").input_value() == "Halifax\nLangley\nVancouver"
-                assert "1 duplicate removed" in page.locator("#status").inner_text()
-                page.locator("#input").fill('<img src=x onerror="alert(1)">\n<img src=x onerror="alert(1)">')
-                assert page.locator("#output").input_value() == '<img src=x onerror="alert(1)">'
-                assert page.locator("img").count() == 0
-                page.locator("#clear").click()
-                assert page.locator("#output").input_value() == ""
-                assert "Paste one item per line" in page.locator("#status").inner_text()
-                page.locator("#sample").click()
-                assert page.locator("#output").input_value() == "Halifax\nLangley\nVancouver"
-                page.screenshot(path=str(screenshots / "desktop.png"), full_page=True)
-                page.set_viewport_size({"width": 390, "height": 844})
-                page.goto(f"http://127.0.0.1:{server.server_port}/example-tool/")
-                assert page.locator("#input").bounding_box()["y"] < 844
-                assert page.locator("#output").input_value() == "Halifax\nLangley\nVancouver"
-                assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
-                page.screenshot(path=str(screenshots / "mobile.png"), full_page=True)
-                page.goto(f"http://127.0.0.1:{server.server_port}/preset-fixture/dist/remove-duplicate-cities/")
-                assert page.locator("#output").input_value() == "Vancouver\nHalifax\nCharlottetown"
-                page.locator("#input").fill("Surrey\nSurrey\nOttawa")
-                assert page.locator("#output").input_value() == "Surrey\nOttawa"
-                page.get_by_role("button", name="Restore example").click()
-                assert page.locator("#output").input_value() == "Vancouver\nHalifax\nCharlottetown"
-                assert not errors, errors
-                browser.close()
-            print("Browser checks passed: project subpath, sample, clear, safe text and mobile layout")
-        finally:
-            server.shutdown()
-
-
-if __name__ == "__main__":
-    main()
+cfg=json.loads((ROOT/'config.json').read_text())
+slug=json.loads((ROOT/'tool.json').read_text())['id']
+with TemporaryDirectory() as tmp:
+    (Path(tmp)/slug).symlink_to(ROOT/'dist', target_is_directory=True)
+    handler=functools.partial(SimpleHTTPRequestHandler,directory=tmp)
+    with ThreadingHTTPServer(('127.0.0.1',0),handler) as server, sync_playwright() as p:
+        Thread(target=server.serve_forever,daemon=True).start()
+        browser=p.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH') or None)
+        page=browser.new_page(viewport={'width':390,'height':844})
+        errors=[]
+        page.on('pageerror',lambda e:errors.append(str(e)))
+        url=f'http://127.0.0.1:{server.server_port}/{slug}/'
+        page.goto(url)
+        page.wait_for_function("document.querySelector('#a').options.length > 10")
+        assert page.locator('.cards article').count()==2
+        other=list(cfg['groups'])[1]
+        page.locator('#group').select_option(other)
+        page.wait_for_function("location.search.includes('group='+document.querySelector('#group').value)")
+        page.locator('#a').select_option(index=5)
+        page.wait_for_function("new URLSearchParams(location.search).get('a') === document.querySelector('#a').value")
+        assert page.locator('.cards h3').first.inner_text()==page.locator('#a option:checked').inner_text()
+        assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+        folder=ROOT/'browser-checks'
+        folder.mkdir(exist_ok=True)
+        page.screenshot(path=str(folder/'mobile-comparison.png'),full_page=True)
+        page.goto(url+'results/'+cfg['presets'][1]['slug']+'/')
+        assert page.locator('table').count()==2
+        page.get_by_role('link',name='Change areas or period').click()
+        page.wait_for_function("document.querySelector('#b').options.length > 10")
+        assert page.locator('#b').input_value()==cfg['presets'][1]['b']
+        assert not errors,errors
+        browser.close()
+        server.shutdown()

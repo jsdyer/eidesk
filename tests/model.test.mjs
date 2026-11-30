@@ -1,21 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { cleanLines } from '../web/model.mjs';
-test('trims, removes blanks and preserves first-seen order', () => {
-  assert.deepEqual(cleanLines('  Halifax\nLangley\nHalifax\n\nVancouver  '), {
-    text: 'Halifax\nLangley\nVancouver', count: 3, removed: 1,
-  });
+import {optionsFor, formatCell, previousDates} from '../web/model.mjs';
+test('additional areas can be selected; fabricated keys fall back',()=>{
+  assert.equal(optionsFor({one:{},two:{},added:{}},'added','two'),'added');
+  assert.equal(optionsFor({one:{},two:{}},'toString','two'),'two');
 });
-test('supports Windows and old Mac line endings', () => {
-  assert.equal(cleanLines('a\r\nb\ra').text, 'a\nb');
+test('withheld, publishable zero and caution are distinguishable',()=>{
+  assert.equal(formatCell([null,'F'],'%'),'Unavailable [F]');
+  assert.equal(formatCell([0,'E'],'%'),'0.0% [E]');
+  assert.equal(formatCell([27.1,'A'],'$/hour'),'CA$27.10/h [A]');
 });
-test('empty text and whitespace produce an empty result', () => {
-  assert.deepEqual(cleanLines(' \n\t'), { text: '', count: 0, removed: 0 });
+test('seasonal comparisons select the same month or quarter',()=>{
+  assert.deepEqual(previousDates({'2026-04':1,'2026-01':1,'2025-04':1},'2026-04',true),['2025-04']);
 });
-test('preserves case and Unicode', () => {
-  assert.equal(cleanLines('Québec\nquébec\n東京\nQuébec').text, 'Québec\nquébec\n東京');
-});
-test('treats markup as ordinary text', () => {
-  assert.equal(cleanLines('<script>alert(1)</script>\n<script>alert(1)</script>').text, '<script>alert(1)</script>');
-});
-test('rejects non-text input', () => { assert.throws(() => cleanLines(null), TypeError); });

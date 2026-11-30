@@ -1,0 +1,117 @@
+{
+  "title": "EI Desk",
+  "search": "EI hours, benefit weeks and unemployment rates by region in Canada",
+  "desc": "Look up regional EI regular benefit hours and weeks, compare two regions and follow historical unemployment rates used by the EI program.",
+  "eyebrow": "Employment Insurance · Canada",
+  "intro": "Choose two EI economic regions to compare the program figures for the effective dates shown. If you are unsure which region applies to your address, use Service Canada’s postal-code lookup.",
+  "groups": {
+    "characteristics": {
+      "label": "EI program characteristics",
+      "metrics": [
+        {
+          "name": "Regional unemployment rate",
+          "unit": "%"
+        },
+        {
+          "name": "Insured hours required",
+          "unit": "hours"
+        },
+        {
+          "name": "Minimum weeks payable",
+          "unit": "weeks"
+        },
+        {
+          "name": "Maximum weeks payable",
+          "unit": "weeks"
+        },
+        {
+          "name": "Best weeks used",
+          "unit": "weeks"
+        }
+      ]
+    },
+    "history": {
+      "label": "Historical regional unemployment rates",
+      "metrics": [
+        {
+          "name": "Regional unemployment rate",
+          "unit": "%"
+        }
+      ]
+    }
+  },
+  "archive_start": 2024,
+  "summary": "Employment and Social Development Canada’s effective-period EI characteristics and annual archive of regional unemployment rates.",
+  "method": "These figures apply to EI regular benefits for the effective period shown. The hours column is the standard regional entrance requirement. A past violation may increase the requirement. Actual eligibility and weeks payable depend on your claim, insurable employment and other conditions. Service Canada determines entitlement.",
+  "note": "The archive lists the rates used by EI, including any temporary adjustments. It does not provide historical benefit weeks or hours. Territories and Prince Edward Island have separate EI regions for their capitals. A postal code is sent only if you choose to enter it on the official government site.",
+  "sources": [
+    {
+      "name": "Service Canada · find your EI region by postal code",
+      "url": "https://srv129.services.gc.ca/ei_regions/eng/postalcode_search.aspx"
+    },
+    {
+      "name": "Service Canada · effective-period table",
+      "url": "https://srv129.services.gc.ca/ei_regions/eng/rates_cur.aspx"
+    },
+    {
+      "name": "Service Canada · official rate archive",
+      "url": "https://srv129.services.gc.ca/ei_regions/eng/rates_hist.aspx"
+    },
+    {
+      "name": "Canada.ca · regular benefit eligibility",
+      "url": "https://www.canada.ca/en/services/benefits/ei/ei-regular-benefit/eligibility.html"
+    },
+    {
+      "name": "Government of Canada · reproduction terms",
+      "url": "https://www.canada.ca/en/transparency/terms.html"
+    }
+  ],
+  "related": [
+    {
+      "name": "Vacancy Window · regional job offers",
+      "url": "https://coolcode.ca/vacancywindow/"
+    },
+    {
+      "name": "Field note · Halifax and Lower Mainland job offers",
+      "url": "https://coolcode.ca/field-notes/halifax-lower-mainland-job-offers/"
+    }
+  ],
+  "presets": [
+    {
+      "slug": "halifax-eastern-nova-scotia-hours",
+      "title": "EI hours and benefit weeks in Halifax and Eastern Nova Scotia",
+      "group": "characteristics",
+      "a": "06",
+      "b": "04",
+      "metric": 1,
+      "detail": "The Halifax and Eastern Nova Scotia EI regions have their own regional entrance requirements. Use the postal-code lookup to identify the correct region before checking the dates."
+    },
+    {
+      "slug": "vancouver-abbotsford-ei",
+      "title": "EI hours and benefit weeks in Vancouver and Abbotsford",
+      "group": "characteristics",
+      "a": "52",
+      "b": "51",
+      "metric": 1,
+      "detail": "Vancouver and Abbotsford are distinct EI regions. Two nearby addresses may have different regional rates and standard insured-hour requirements."
+    },
+    {
+      "slug": "charlottetown-prince-edward-island",
+      "title": "EI hours in Charlottetown and the rest of Prince Edward Island",
+      "group": "characteristics",
+      "a": "65",
+      "b": "66",
+      "metric": 1,
+      "detail": "Charlottetown and the rest of Prince Edward Island are two separate EI regions. The provincial name in this table refers to the area outside the Charlottetown region."
+    }
+  ],
+  "tags": [
+    "Employment Insurance",
+    "EI",
+    "benefits",
+    "Canada",
+    "employment"
+  ],
+  "icon": "file-check-2",
+  "unit": "regional observations"
+}

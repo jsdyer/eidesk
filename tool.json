@@ -1,16 +1,42 @@
 {
-  "id": "coolcode-tool-template",
-  "title": "CoolCode Tool Starter",
-  "description": "A browser-only example that trims lines and removes exact duplicates.",
-  "category": "security",
-  "tags": ["text", "lines", "duplicates"],
-  "icon": "scan-search",
-  "url": "/coolcode-tool-template/",
-  "source": "https://github.com/jsdyer/coolcode-tool-template",
+  "id": "eidesk",
+  "title": "EI Desk",
+  "description": "Look up regional EI regular benefit hours and weeks, compare two regions and follow historical unemployment rates used by the EI program.",
+  "category": "explorers",
+  "tags": [
+    "Employment Insurance",
+    "EI",
+    "benefits",
+    "Canada",
+    "employment"
+  ],
+  "icon": "file-check-2",
+  "url": "/eidesk/",
+  "source": "https://github.com/jsdyer/eidesk",
   "hosting": "project",
   "access": "browser",
   "data_info": {
-    "mode": "local",
-    "detail": "The browser reads the text you paste and compares its lines."
+    "mode": "snapshot",
+    "detail": "Employment and Social Development Canada’s effective-period EI characteristics and annual archive of regional unemployment rates.",
+    "cadence": "Weekly",
+    "probes": [
+      {
+        "url": "https://coolcode.ca/eidesk/data/index.json",
+        "label": "Official tables checked",
+        "path": [
+          "checked_at"
+        ],
+        "count_at": {
+          "path": [
+            "count"
+          ],
+          "unit": "regional observations"
+        }
+      }
+    ]
+  },
+  "result_directory": {
+    "path": "results/",
+    "title": "EI hours, benefit weeks and unemployment rates by region in Canada"
   }
 }
