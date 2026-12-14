@@ -3,7 +3,7 @@
 Look up regional EI regular benefit hours and weeks, compare two regions and follow historical unemployment rates used by the EI program.
 
 <!-- coolcode:guide -->
-Find the EI economic region for your address using the official postal-code lookup, then compare hours and benefit weeks for the stated effective period. The historical view follows program unemployment rates from 2024 onward. Service Canada determines actual eligibility and entitlement, including the effect of insurable hours and previous violations.
+Find the EI economic region for your address using the official postal-code lookup, then compare hours and benefit weeks for the stated effective period. The historical view follows program unemployment rates from 2024 onward. Service Canada determines actual eligibility and entitlement, including the effect of insurable hours and previous violations. Under Related reading, open the EI payment and decision standard in Service Promise to see national performance separately from the regional rules.
 <!-- /coolcode:guide -->
 
 ## Sources and definitions

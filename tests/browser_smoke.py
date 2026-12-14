@@ -22,6 +22,7 @@ with TemporaryDirectory() as tmp:
         page.on('pageerror',lambda e:errors.append(str(e)))
         url=f'http://127.0.0.1:{server.server_port}/{slug}/'
         page.goto(url)
+        assert page.get_by_role('link',name='Service Promise',exact=False).get_attribute('href') == 'https://coolcode.ca/servicepromise/#service=esdc-edsc.1003&standard=931'
         page.wait_for_function("document.querySelector('#a').options.length > 10")
         assert page.locator('.cards article').count()==2
         other=list(cfg['groups'])[1]
