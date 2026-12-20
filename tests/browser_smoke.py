@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Thread
+from urllib.parse import parse_qs, urlsplit
 from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -25,6 +26,34 @@ with TemporaryDirectory() as tmp:
         assert page.get_by_role('link',name='Service Promise',exact=False).get_attribute('href') == 'https://coolcode.ca/servicepromise/#service=esdc-edsc.1003&standard=931'
         page.wait_for_function("document.querySelector('#a').options.length > 10")
         assert page.locator('.cards article').count()==2
+        assert page.locator('.selected th').inner_text()==page.locator('#measure option:checked').inner_text()
+        assert page.locator('a.postal').get_attribute('href') == cfg['sources'][0]['url']
+        page.locator('[data-find="b"]').click()
+        assert page.locator('#query').evaluate('el => document.activeElement === el')
+        page.locator('#query').fill('not a region')
+        assert page.locator('#choices button').count()==0
+        page.locator('#query').fill('gaspesie')
+        assert page.locator('#choices button').count()==1
+        page.locator('#query').press('Enter')
+        assert page.locator('#b').input_value()=='10'
+        assert page.locator('.cards h3').last.inner_text()==page.locator('#b option:checked').inner_text()
+        page.locator('[data-find="a"]').click()
+        page.keyboard.press('Escape')
+        assert not page.locator('#finder').is_visible()
+        page.locator('#a').select_option('10')
+        assert page.locator('#status').inner_text()=='Both selections show the same area.'
+        page.locator('#a').select_option('52')
+        page.locator('#measure').select_option('3')
+        assert page.locator('.selected th').inner_text()==page.locator('#measure option:checked').inner_text()
+        page.evaluate('Object.defineProperty(navigator,"clipboard",{value:undefined})')
+        page.locator('#copy').click()
+        link=page.locator('#copy-result input').input_value()
+        assert link==page.url
+        assert parse_qs(urlsplit(link).query)['b']==['10']
+        page.goto(link)
+        page.wait_for_function("document.querySelector('#b').value==='10'")
+        assert page.locator('#a').input_value()=='52'
+        assert page.locator('#measure').input_value()=='3'
         other=list(cfg['groups'])[1]
         page.locator('#group').select_option(other)
         page.wait_for_function("location.search.includes('group='+document.querySelector('#group').value)")

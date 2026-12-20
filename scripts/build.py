@@ -37,6 +37,13 @@ def results_links(prefix):
         f'<li><a href="{prefix}{escape(p["slug"])}/">{escape(p["title"])}</a></li>' for p in C['presets']) + '</ul>'
 
 
+def region_headings(areas):
+    return ''.join(
+        f'<th scope="col"><span class="region-name">{escape(area["name"])}</span>'
+        f'<span class="short" aria-hidden="true">Region {letter}</span></th>'
+        for letter, area in zip('AB', areas))
+
+
 def reading(group, preset, focus=None):
     rows = []
     metrics = C['groups'][preset['group']]['metrics']
@@ -48,7 +55,7 @@ def reading(group, preset, focus=None):
     for i, m in enumerate(metrics):
         cells = ''.join(f'<td>{display(a["rows"].get(date,[None]*len(metrics))[i], m["unit"])}</td>' for a in items)
         rows.append(f'<tr><th scope="row">{escape(m["name"])}</th>{cells}</tr>')
-    header = ''.join(f'<th scope="col">{escape(x["name"])}</th>' for x in items)
+    header = region_headings(items)
     return (f'<p class="date">{escape(group["periods"][date])} · {escape(metric["name"])}</p><div class="cards">{cards}</div>'
             f'<div class="scroll"><table><caption>All measures for {escape(group["periods"][date])}</caption><thead><tr><th scope="col">Measure</th>{header}</tr></thead>'
             f'<tbody>{"".join(rows)}</tbody></table></div>')
@@ -56,7 +63,7 @@ def reading(group, preset, focus=None):
 
 def history(group, p, i, unit, dates):
     areas = [group['areas'][p[k]] for k in ('a','b')]
-    header = ''.join(f'<th scope="col">{escape(a["name"])}</th>' for a in areas)
+    header = region_headings(areas)
     rows = []
     for date in dates:
         cells = []
@@ -94,15 +101,36 @@ def main():
     shutil.copytree(ROOT / 'web', DIST, dirs_exist_ok=True)
     (DIST / 'config.json').write_text(json.dumps(C, ensure_ascii=False))
     p = C['presets'][0]
+    regions = ''.join(
+        f'<div class="region {key}"><div class="field-head"><label for="{key}"><span class="pin">{key.upper()}</span> {label}</label>'
+        f'<button type="button" data-find="{key}" aria-haspopup="dialog" aria-label="Search for {label.lower()}" hidden>'
+        '<svg aria-hidden="true" viewBox="0 0 20 20"><circle cx="8" cy="8" r="6"/><path d="m12 12 6 6"/></svg> Search</button></div>'
+        f'<select id="{key}" disabled></select></div>'
+        for key, label in (('a', 'First region'), ('b', 'Second region')))
     controls = ''.join(f'<label>{label}<select id="{id}" disabled></select></label>' for id,label in (
-        ('group','Dataset'),('period','Reference period'),('a','First area'),('b','Second area'),('measure','Measure')))
-    postal = ('<p><a href="' + C['sources'][0]['url'] + '">Find my EI region by postal code on Canada.ca ↗</a></p>') if SLUG=='eidesk' else ''
+        ('group','Dataset'),('period','Reference period'),('measure','Measure')))
     example = reading(groups[p['group']],p)
-    content = (f'<p class="eyebrow">{escape(C["eyebrow"])}</p><h1>{escape(C["title"])}</h1><p class="lead">{escape(C["intro"])}</p>'
-        '<p data-coolcode-commitments><small>No CoolCode account · No ads · <a href="https://coolcode.ca/about/#our-commitments">How CoolCode works</a></small></p>'
-        f'{postal}<section><h2>Compare two areas</h2><form class="controls">{controls}</form><p id="status" role="status"></p>'
-        f'<div id="output">{example}</div><noscript><p>Enable JavaScript to change the comparison. Saved comparisons below open as ordinary pages.</p></noscript>'
-        f'</section><section><h2>Saved comparisons</h2>{results_links("results/")}</section><p class="checked">Sources checked {escape(index["checked_at"][:10])}. Selections stay in this browser.</p>')
+    content = (
+        f'<div class="mast"><p class="eyebrow">{escape(C["eyebrow"])}</p><h1>{escape(C["title"])}</h1>'
+        '<p class="lead">Compare insured hours, benefit weeks and unemployment rates for two EI economic regions.</p>'
+        f'<a class="postal" href="{escape(C["sources"][0]["url"])}">Find my EI region by postal code on Canada.ca'
+        '<svg aria-hidden="true" viewBox="0 0 16 16"><path d="M3 13 13 3M3 3h10v10"/></svg></a></div>'
+        '<div class="desk"><section aria-labelledby="compare"><div class="compare-head"><h2 id="compare">Compare regions</h2>'
+        '<button type="button" id="copy" hidden>Copy link</button></div>'
+        '<div id="copy-result" role="status"></div>'
+        f'<form class="controls">{regions}<div class="settings">{controls}</div></form><p id="status" role="status"></p>'
+        f'<div id="output">{example}</div>'
+        '<noscript><p>Enable JavaScript to change the comparison. Saved comparisons below open as ordinary pages.</p></noscript></section>'
+        '<aside><p data-coolcode-commitments><small>No CoolCode account · No ads · <a href="https://coolcode.ca/about/#our-commitments">How CoolCode works</a></small></p>'
+        '<section><h2>Which region applies?</h2><p>If you are unsure which region applies to your address, use '
+        f'<a href="{escape(C["sources"][0]["url"])}">Service Canada’s postal-code lookup</a>. '
+        'A postal code is sent only if you choose to enter it on the official government site.</p></section>'
+        f'<section><h2>Saved comparisons</h2>{results_links("results/")}</section>'
+        f'<p class="checked">Sources checked {escape(index["checked_at"][:10])}. Selections stay in this browser.</p></aside></div>'
+        '<dialog id="finder" aria-labelledby="find-title"><form method="dialog"><h2 id="find-title">Find an EI region</h2>'
+        '<button type="submit">Close</button></form><label for="query">Region, province or territory</label>'
+        '<input id="query" type="search" autocomplete="off" autofocus><p id="matches" role="status"></p>'
+        '<div id="choices"></div></dialog>')
     render_page('',C['search'],C['desc'],content,0,True)
     render_page('results/',C['search']+' · saved comparisons',C['desc'],
         f'<a href="../">← {escape(C["title"])}</a><h1>Saved comparisons</h1><p>{escape(C["desc"])}</p>{results_links("")}',1)

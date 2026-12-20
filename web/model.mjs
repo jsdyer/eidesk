@@ -14,3 +14,14 @@ export function formatCell(cell, unit) {
 export function previousDates(periods, chosen, sameSeason) {
   return Object.keys(periods).filter(d => d < chosen && (!sameSeason || d.slice(-2) === chosen.slice(-2))).sort().reverse().slice(0,6);
 }
+
+// Match region labels without requiring accents or exact punctuation.
+export function matchingRegions(pairs, query) {
+  const words = text => text.normalize('NFD').toLowerCase().replace(/\p{M}/gu, '')
+    .replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+  const terms = words(query).split(' ');
+  return pairs.filter(([,name]) => {
+    const label = words(name);
+    return terms.every(term => label.includes(term));
+  });
+}

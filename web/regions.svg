@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 450 220" fill="none">
+  <defs>
+    <path id="sheet" d="m46 63 123-30 108 27 120-22 33 133-131 28-141-32-138 35Z"/>
+    <clipPath id="clip"><use href="#sheet"/></clipPath>
+    <g id="tree"><path d="M0 0v-9" stroke="#23526d" stroke-width="2"/><path d="m0-24 8 19H-8Z" fill="#14886d"/><path d="m0-24 1 19h7Z" fill="#066858"/></g>
+    <g id="marker">
+      <ellipse rx="22" ry="6" fill="#162657" fill-opacity=".2"/>
+      <path d="M0 0C-4-8-26-30-26-46a26 26 0 0 1 52 0C26-30 4-8 0 0Z" stroke="#fff" stroke-width="3"/>
+    </g>
+    <pattern id="blocks" width="48" height="35" patternTransform="rotate(-16)" patternUnits="userSpaceOnUse">
+      <path d="M0 0H48V35" stroke="#fff" stroke-width="5"/>
+      <path d="M16 0v35M0 18h48" stroke="#fff" stroke-width="1.5"/>
+    </pattern>
+  </defs>
+  <use href="#sheet" transform="translate(3 8)" fill="#19295b" opacity=".16"/>
+  <use href="#sheet" fill="#d5e6f6" stroke="white" stroke-width="10" stroke-linejoin="round"/>
+  <g clip-path="url(#clip)">
+    <path fill="url(#blocks)" d="M0 0h450v220H0z"/>
+    <path fill="#95dbb5" d="m5 165 96-30 17 53L5 214ZM119 50l78 11-3 33-32 4-6-10-37 7ZM270 43l44 92 102-32-22-84Z"/>
+    <path d="M-9 63Q51 105 128 95C237 81 208 202 261 181S283 126 350 141Q377 151 455 121" stroke="white" stroke-width="28"/>
+    <path d="M-9 63Q51 105 128 95C237 81 208 202 261 181S283 126 350 141Q377 151 455 121" stroke="#69bdef" stroke-width="22"/>
+    <path d="M20 184 166 119 318 82 428 45M135 185 65 54M383 183 333 30M248 41l29 85 150 50" stroke="#fff" stroke-width="11"/>
+    <path d="M20 184 166 119 318 82 428 45M135 185 65 54M383 183 333 30" stroke="#ffbd4e" stroke-width="6"/>
+    <path d="m169 33 108 27 22 139-141-32Z" fill="#264181" fill-opacity=".12"/>
+    <path d="M169 33 158 167M277 60l22 139" stroke="white" stroke-opacity=".7" stroke-width="2"/>
+  </g>
+  <g stroke="#193060" stroke-width="3" stroke-linecap="round">
+    <path stroke-dasharray="2 8" d="M103 131Q125 96 184 132T254 112 306 93"/>
+    <circle cx="103" cy="131" r="5" fill="white"/><circle cx="306" cy="93" r="5" fill="white"/>
+  </g>
+  <use href="#tree" x="58" y="161"/><use href="#tree" x="74" y="155"/>
+  <use href="#tree" x="152" y="78"/><use href="#tree" x="165" y="73"/>
+  <use href="#tree" x="378" y="100"/><use href="#tree" x="393" y="93"/>
+  <use href="#marker" x="103" y="127" fill="#214fbd"/>
+  <use href="#marker" x="306" y="89" fill="#bd4123"/>
+  <path fill="#fff" fill-rule="evenodd" d="M91 92l9-22h6l9 22h-6l-2-5h-8l-2 5Zm9-9h6l-3-8ZM298 32h9q12 0 7 9l-2 1q4 1 4 6 0 6-9 6h-9Zm5 4v5h4q6 0 2-5Zm0 9v5h5q6 0 2-5Z"/>
+</svg>
